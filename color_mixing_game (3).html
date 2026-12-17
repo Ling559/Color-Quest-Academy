@@ -1,0 +1,853 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Color Mixing Game — Primary to Secondary &amp; Tertiary</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    body {
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+    }
+
+    /* Smooth swatch color transition */
+    .swatch-transition {
+      transition: background-color 0.35s cubic-bezier(0.4, 0, 0.2, 1),
+                  color 0.25s ease,
+                  transform 0.25s ease,
+                  box-shadow 0.25s ease;
+    }
+
+    /* Paint button hover & press feel */
+    .paint-btn {
+      transition: transform 0.15s cubic-bezier(0.34, 1.56, 0.64, 1),
+                  box-shadow 0.15s ease,
+                  opacity 0.2s ease;
+    }
+    .paint-btn:hover:not(:disabled) {
+      transform: translateY(-4px) scale(1.07);
+      box-shadow: 0 10px 20px -5px rgba(0, 0, 0, 0.28);
+    }
+    .paint-btn:active:not(:disabled) {
+      transform: translateY(1px) scale(0.94);
+      box-shadow: 0 2px 6px -2px rgba(0, 0, 0, 0.22);
+    }
+    .paint-btn:disabled {
+      opacity: 0.4;
+      cursor: not-allowed;
+      transform: none;
+    }
+
+    /* Drop dot pop-in animation */
+    @keyframes dropPop {
+      0% { transform: scale(0) translateY(-6px); opacity: 0; }
+      70% { transform: scale(1.18) translateY(0); opacity: 1; }
+      100% { transform: scale(1) translateY(0); opacity: 1; }
+    }
+    .drop-dot {
+      animation: dropPop 0.22s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+    }
+
+    /* Celebration pulse on win */
+    @keyframes winPulse {
+      0%, 100% { transform: scale(1); }
+      50% { transform: scale(1.035); }
+    }
+    .win-pulse {
+      animation: winPulse 0.45s ease-in-out 2;
+    }
+
+    /* Confetti fall animation for Tier Complete modal */
+    @keyframes confettiFall {
+      0% { transform: translateY(-20px) rotate(0deg); opacity: 1; }
+      100% { transform: translateY(340px) rotate(720deg); opacity: 0; }
+    }
+    .confetti-piece {
+      position: absolute;
+      top: 0;
+      width: 10px;
+      height: 10px;
+      border-radius: 2px;
+      animation: confettiFall 2.4s ease-out forwards;
+      pointer-events: none;
+    }
+  </style>
+</head>
+<body class="min-h-screen bg-gradient-to-br from-slate-100 via-stone-50 to-indigo-50/40 flex items-center justify-center p-3 sm:p-6 text-slate-800">
+
+  <!-- Main Game Card -->
+  <main class="w-full max-w-xl bg-white rounded-3xl shadow-xl shadow-slate-300/60 border border-slate-200/80 p-4 sm:p-7">
+
+    <!-- Header -->
+    <header class="text-center mb-4">
+      <h1 class="text-2xl sm:text-3xl font-extrabold tracking-tight text-slate-900">
+        Color Mixing Game
+      </h1>
+      <p class="text-xs sm:text-sm text-slate-500 mt-1">
+        Mix <span class="font-semibold text-rose-600">Red</span>,
+        <span class="font-semibold text-amber-500">Yellow</span>, and
+        <span class="font-semibold text-blue-600">Blue</span> to match
+        <span class="font-semibold text-emerald-600">Secondary</span> &amp;
+        <span class="font-semibold text-violet-600">Tertiary</span> colors.
+      </p>
+    </header>
+
+    <!-- Mode Selector Tabs -->
+    <section aria-label="Target mode" class="mb-4">
+      <div class="grid grid-cols-3 gap-1.5 bg-slate-100 p-1.5 rounded-2xl border border-slate-200/80">
+        <button type="button" data-mode="secondary"
+                class="mode-tab py-2 px-2 rounded-xl text-xs sm:text-sm font-semibold transition">
+          Secondary Only
+        </button>
+        <button type="button" data-mode="tertiary"
+                class="mode-tab py-2 px-2 rounded-xl text-xs sm:text-sm font-semibold transition">
+          Tertiary Only
+        </button>
+        <button type="button" data-mode="both"
+                class="mode-tab py-2 px-2 rounded-xl text-xs sm:text-sm font-semibold transition">
+          Secondary &amp; Tertiary
+        </button>
+      </div>
+    </section>
+
+    <!-- Stats Bar: Level, Score, Streak, Drops -->
+    <section aria-label="Game stats" class="grid grid-cols-4 gap-2 mb-4">
+      <div class="bg-slate-50 border border-slate-200/80 rounded-2xl py-2 px-2 text-center">
+        <div class="text-[10px] font-semibold uppercase tracking-wider text-slate-400">Level</div>
+        <div id="level" class="text-lg sm:text-xl font-bold text-slate-800">1</div>
+      </div>
+      <div class="bg-slate-50 border border-slate-200/80 rounded-2xl py-2 px-2 text-center">
+        <div class="text-[10px] font-semibold uppercase tracking-wider text-slate-400">Score</div>
+        <div id="score" class="text-lg sm:text-xl font-bold text-indigo-600">0</div>
+      </div>
+      <div class="bg-slate-50 border border-slate-200/80 rounded-2xl py-2 px-2 text-center">
+        <div class="text-[10px] font-semibold uppercase tracking-wider text-slate-400">Streak</div>
+        <div id="streak" class="text-lg sm:text-xl font-bold text-amber-500">0</div>
+      </div>
+      <div class="bg-slate-50 border border-slate-200/80 rounded-2xl py-2 px-2 text-center">
+        <div class="text-[10px] font-semibold uppercase tracking-wider text-slate-400">Drops</div>
+        <div id="drops" class="text-lg sm:text-xl font-bold text-slate-800">0/6</div>
+      </div>
+    </section>
+
+    <!-- Cycle Progress Indicator (Shuffle Bag) -->
+    <div class="flex items-center justify-between bg-indigo-50/70 border border-indigo-100 rounded-xl px-3.5 py-2 mb-4 text-xs font-semibold text-indigo-800">
+      <span id="cycleModeLabel" class="uppercase tracking-wider text-[10px] text-indigo-500">All Targets</span>
+      <span id="cycleProgress" class="tabular-nums">Color 1 of 9</span>
+    </div>
+
+    <!-- Side-by-Side Swatches -->
+    <section aria-label="Color swatches" class="grid grid-cols-2 gap-3 sm:gap-4 mb-4">
+      <!-- Target Swatch -->
+      <div id="target"
+           class="swatch-transition relative h-40 sm:h-48 rounded-2xl border-2 border-slate-900/15 shadow-inner flex flex-col items-center justify-between p-3 font-bold text-sm sm:text-base select-none">
+        <span id="targetBadge"
+              class="px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-white/85 text-slate-800 shadow-sm border border-black/10">
+          Target · Secondary
+        </span>
+        <span id="targetLabel" class="text-center leading-tight">Target</span>
+      </div>
+
+      <!-- Player Mix Swatch -->
+      <div id="mix"
+           class="swatch-transition relative h-40 sm:h-48 rounded-2xl border-2 border-slate-900/15 shadow-inner flex flex-col items-center justify-between p-3 font-bold text-sm sm:text-base select-none">
+        <span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-white/85 text-slate-800 shadow-sm border border-black/10">
+          Your Mix
+        </span>
+        <span id="mixLabel" class="text-center leading-tight">Empty</span>
+      </div>
+    </section>
+
+    <!-- Visual "Drops in Bowl" Indicator -->
+    <section aria-label="Drops in bowl" class="bg-slate-50 border border-slate-200/80 rounded-2xl px-4 py-2.5 mb-4">
+      <div class="flex items-center justify-between gap-3">
+        <span class="text-xs font-semibold uppercase tracking-wider text-slate-500 shrink-0">Bowl</span>
+        <div id="bowlDots" class="flex items-center gap-2 flex-wrap justify-center min-h-[24px] flex-1">
+          <span class="text-xs text-slate-400 italic">Empty — add a primary drop</span>
+        </div>
+        <span id="bowlRatio" class="text-[11px] font-semibold text-slate-500 shrink-0 tabular-nums">R0 · Y0 · B0</span>
+      </div>
+    </section>
+
+    <!-- Hint Panel -->
+    <div id="hintPanel" class="hidden mb-4 bg-indigo-50/90 border border-indigo-200/80 rounded-2xl px-4 py-3 text-xs sm:text-sm text-indigo-900">
+      <div class="flex items-center justify-between mb-1">
+        <span id="hintCategory" class="font-bold uppercase tracking-wider text-[11px] text-indigo-600">Target Hint</span>
+        <span id="hintName" class="text-xs font-bold text-indigo-900"></span>
+      </div>
+      <p id="hintText" class="font-medium leading-relaxed"></p>
+    </div>
+
+    <!-- Primary-Only Paint Palette -->
+    <section aria-label="Primary paint palette" class="bg-slate-50/80 border border-slate-200/80 rounded-2xl p-4 mb-5">
+      <div class="flex items-center justify-between mb-3">
+        <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider border bg-rose-50 text-rose-700 border-rose-200">
+          Primary Colors Only
+        </span>
+        <span class="text-[11px] font-medium text-slate-400">Tap to add 1 drop</span>
+      </div>
+      <div id="palette" class="flex items-center justify-around gap-4"></div>
+    </section>
+
+    <!-- Action Controls -->
+    <section aria-label="Game controls" class="grid grid-cols-2 sm:grid-cols-5 gap-2">
+      <button id="checkBtn" type="button"
+              class="col-span-2 sm:col-span-1 py-2.5 px-3 rounded-xl bg-slate-900 hover:bg-slate-800 active:scale-95 text-white font-semibold text-sm shadow-sm transition disabled:opacity-45 disabled:cursor-not-allowed">
+        Check Match
+      </button>
+      <button id="undoBtn" type="button"
+              class="py-2.5 px-3 rounded-xl bg-white hover:bg-slate-50 active:scale-95 text-slate-700 border border-slate-300 font-semibold text-sm transition disabled:opacity-45 disabled:cursor-not-allowed">
+        Undo Drop
+      </button>
+      <button id="clearBtn" type="button"
+              class="py-2.5 px-3 rounded-xl bg-white hover:bg-slate-50 active:scale-95 text-slate-700 border border-slate-300 font-semibold text-sm transition disabled:opacity-45 disabled:cursor-not-allowed">
+        Clear Bowl
+      </button>
+      <button id="hintBtn" type="button"
+              class="py-2.5 px-3 rounded-xl bg-indigo-50 hover:bg-indigo-100 active:scale-95 text-indigo-700 border border-indigo-200 font-semibold text-sm transition disabled:opacity-45 disabled:cursor-not-allowed">
+        Show Hint
+      </button>
+      <button id="skipBtn" type="button"
+              class="col-span-2 sm:col-span-1 py-2.5 px-3 rounded-xl bg-white hover:bg-slate-50 active:scale-95 text-slate-700 border border-slate-300 font-semibold text-sm transition disabled:opacity-45 disabled:cursor-not-allowed">
+        New Target
+      </button>
+    </section>
+
+    <!-- Status / Feedback Banner -->
+    <div id="status" role="status" aria-live="polite"
+         class="mt-4 min-h-[2.75rem] flex items-center justify-center text-center text-sm font-semibold rounded-xl px-3 py-2 transition-colors">
+    </div>
+
+  </main>
+
+  <!-- Tier Complete / Winning Modal -->
+  <div id="winModal" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4">
+    <div class="relative w-full max-w-sm bg-white rounded-3xl shadow-2xl border border-slate-200 p-6 text-center overflow-hidden">
+      <div id="confettiContainer" class="absolute inset-0 pointer-events-none overflow-hidden"></div>
+      <div class="relative z-10">
+        <div class="text-5xl mb-2 select-none" aria-hidden="true">🏆</div>
+        <h2 class="text-2xl font-extrabold text-slate-900 tracking-tight">Tier Complete!</h2>
+        <p id="winModalSubtitle" class="text-sm text-slate-500 mt-1 mb-4">You mastered every color in this set!</p>
+
+        <div class="grid grid-cols-2 gap-3 mb-5">
+          <div class="bg-slate-50 border border-slate-200/80 rounded-2xl p-3">
+            <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Total Score</div>
+            <div id="winModalScore" class="text-xl font-extrabold text-indigo-600 mt-0.5">0</div>
+          </div>
+          <div class="bg-slate-50 border border-slate-200/80 rounded-2xl p-3">
+            <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Current Streak</div>
+            <div id="winModalStreak" class="text-xl font-extrabold text-amber-500 mt-0.5">0</div>
+          </div>
+        </div>
+
+        <div class="flex flex-col sm:flex-row gap-2">
+          <button id="playAgainBtn" type="button"
+                  class="flex-1 py-2.5 px-4 rounded-xl bg-slate-900 hover:bg-slate-800 active:scale-95 text-white font-semibold text-sm shadow-sm transition">
+            Play Again
+          </button>
+          <button id="nextTierBtn" type="button"
+                  class="flex-1 py-2.5 px-4 rounded-xl bg-indigo-50 hover:bg-indigo-100 active:scale-95 text-indigo-700 border border-indigo-200 font-semibold text-sm transition">
+            Next Tier
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    /**
+     * Player Palette: Strictly the 3 Primary colors (Red, Yellow, Blue).
+     */
+    const PRIMARIES = [
+      { id: "r", name: "Red",    rgb: [230,  57,  70] },
+      { id: "y", name: "Yellow", rgb: [255, 209, 102] },
+      { id: "b", name: "Blue",   rgb: [ 29, 112, 184] }
+    ];
+
+    /**
+     * Target Colors: Strictly Secondary (1:1 primary ratios) and Tertiary (2:1 primary ratios).
+     */
+    const TARGET_COLORS = [
+      // Secondary Colors (1:1 ratios)
+      { id: "orange",        name: "Orange",                    category: "Secondary", recipe: { r: 1, y: 1, b: 0 } },
+      { id: "green",         name: "Green",                     category: "Secondary", recipe: { r: 0, y: 1, b: 1 } },
+      { id: "purple",        name: "Purple (Violet)",           category: "Secondary", recipe: { r: 1, y: 0, b: 1 } },
+
+      // Tertiary Colors (2:1 ratios)
+      { id: "red-orange",    name: "Red-Orange (Vermilion)",    category: "Tertiary",  recipe: { r: 2, y: 1, b: 0 } },
+      { id: "yellow-orange", name: "Yellow-Orange (Amber)",     category: "Tertiary",  recipe: { r: 1, y: 2, b: 0 } },
+      { id: "yellow-green",  name: "Yellow-Green (Chartreuse)", category: "Tertiary",  recipe: { r: 0, y: 2, b: 1 } },
+      { id: "blue-green",    name: "Blue-Green (Teal)",         category: "Tertiary",  recipe: { r: 0, y: 1, b: 2 } },
+      { id: "blue-violet",   name: "Blue-Violet (Indigo)",      category: "Tertiary",  recipe: { r: 1, y: 0, b: 2 } },
+      { id: "red-violet",    name: "Red-Violet (Magenta)",      category: "Tertiary",  recipe: { r: 2, y: 0, b: 1 } }
+    ];
+
+    // Game constants & state
+    const MAX_DROPS = 6;
+
+    let currentMode = "both"; // "secondary" | "tertiary" | "both"
+    let level = 1;
+    let score = 0;
+    let streak = 0;
+    let bowl = [];            // Array of primary IDs: "r" | "y" | "b"
+    let currentTarget = null; // One entry from TARGET_COLORS
+    let lastTargetId = null;  // Prevent repeating the same target back-to-back across reshuffles
+    let deck = [];            // Shuffle bag of remaining unplayed target colors
+    let cycleTotal = 0;       // Total colors in the active mode's cycle
+    let cycleIndex = 0;       // Current color number (1..cycleTotal)
+    let targetRgb = [233, 236, 239];
+    let hintVisible = false;
+    let isTransitioning = false;
+    let transitionTimer = null;
+
+    // DOM references
+    const paletteEl = document.getElementById("palette");
+    const targetEl = document.getElementById("target");
+    const targetBadgeEl = document.getElementById("targetBadge");
+    const targetLabelEl = document.getElementById("targetLabel");
+    const mixEl = document.getElementById("mix");
+    const mixLabelEl = document.getElementById("mixLabel");
+    const bowlDotsEl = document.getElementById("bowlDots");
+    const bowlRatioEl = document.getElementById("bowlRatio");
+    const statusEl = document.getElementById("status");
+    const levelEl = document.getElementById("level");
+    const scoreEl = document.getElementById("score");
+    const streakEl = document.getElementById("streak");
+    const dropsEl = document.getElementById("drops");
+    const cycleModeLabelEl = document.getElementById("cycleModeLabel");
+    const cycleProgressEl = document.getElementById("cycleProgress");
+    const hintPanelEl = document.getElementById("hintPanel");
+    const hintCategoryEl = document.getElementById("hintCategory");
+    const hintNameEl = document.getElementById("hintName");
+    const hintTextEl = document.getElementById("hintText");
+
+    const modeTabs = document.querySelectorAll(".mode-tab");
+    const checkBtn = document.getElementById("checkBtn");
+    const undoBtn = document.getElementById("undoBtn");
+    const clearBtn = document.getElementById("clearBtn");
+    const hintBtn = document.getElementById("hintBtn");
+    const skipBtn = document.getElementById("skipBtn");
+
+    const winModalEl = document.getElementById("winModal");
+    const winModalSubtitleEl = document.getElementById("winModalSubtitle");
+    const winModalScoreEl = document.getElementById("winModalScore");
+    const winModalStreakEl = document.getElementById("winModalStreak");
+    const confettiContainerEl = document.getElementById("confettiContainer");
+    const playAgainBtn = document.getElementById("playAgainBtn");
+    const nextTierBtn = document.getElementById("nextTierBtn");
+
+    /**
+     * Converts raw RYB drop counts into a smooth subtractive-style RGB color.
+     */
+    function rybCountsToRgb(counts) {
+      const total = counts.r + counts.y + counts.b;
+      if (total === 0) return [233, 236, 239];
+
+      const rn = counts.r / total;
+      const yn = counts.y / total;
+      const bn = counts.b / total;
+
+      // Color wheel corners tuned for crisp, intuitive paint mixing
+      const c100 = [230,  57,  70]; // Red
+      const c010 = [255, 209, 102]; // Yellow
+      const c001 = [ 29, 112, 184]; // Blue
+      const c110 = [247, 127,  30]; // Orange (1:1 Red + Yellow)
+      const c011 = [ 42, 168, 106]; // Green  (1:1 Yellow + Blue)
+      const c101 = [132,  65, 164]; // Purple (1:1 Red + Blue)
+      const c111 = [108,  92,  82]; // Neutral Brown (R + Y + B)
+
+      const ry = Math.min(rn, yn) * 2;
+      const yb = Math.min(yn, bn) * 2;
+      const rb = Math.min(rn, bn) * 2;
+      const ryb = Math.min(rn, yn, bn) * 3;
+
+      const wR   = Math.max(0, rn - ry * 0.5 - rb * 0.5);
+      const wY   = Math.max(0, yn - ry * 0.5 - yb * 0.5);
+      const wB   = Math.max(0, bn - rb * 0.5 - yb * 0.5);
+      const wRY  = Math.max(0, ry - ryb);
+      const wYB  = Math.max(0, yb - ryb);
+      const wRB  = Math.max(0, rb - ryb);
+      const wRYB = ryb;
+
+      const wSum = wR + wY + wB + wRY + wYB + wRB + wRYB || 1;
+
+      const outR = (
+        c100[0] * wR + c010[0] * wY + c001[0] * wB +
+        c110[0] * wRY + c011[0] * wYB + c101[0] * wRB + c111[0] * wRYB
+      ) / wSum;
+      const outG = (
+        c100[1] * wR + c010[1] * wY + c001[1] * wB +
+        c110[1] * wRY + c011[1] * wYB + c101[1] * wRB + c111[1] * wRYB
+      ) / wSum;
+      const outB = (
+        c100[2] * wR + c010[2] * wY + c001[2] * wB +
+        c110[2] * wRY + c011[2] * wYB + c101[2] * wRB + c111[2] * wRYB
+      ) / wSum;
+
+      return [Math.round(outR), Math.round(outG), Math.round(outB)];
+    }
+
+    /**
+     * Counts how many Red, Yellow, and Blue drops are currently in the bowl.
+     */
+    function getBowlCounts() {
+      return bowl.reduce(
+        (acc, id) => {
+          acc[id] += 1;
+          return acc;
+        },
+        { r: 0, y: 0, b: 0 }
+      );
+    }
+
+    /**
+     * Greatest common divisor helper to reduce RYB ratios (e.g., 2R:2Y -> 1R:1Y).
+     */
+    function gcd(a, b) {
+      let x = Math.abs(a), y = Math.abs(b);
+      while (y) {
+        const t = y;
+        y = x % y;
+        x = t;
+      }
+      return x;
+    }
+
+    function reduceRatio(c) {
+      const g = gcd(gcd(c.r, c.y), c.b) || 1;
+      return { r: c.r / g, y: c.y / g, b: c.b / g };
+    }
+
+    /**
+     * Checks if player's bowl matches the target's exact simplified RYB proportion.
+     * Accepts scaled equivalent ratios (e.g. 4R+2Y matches 2R+1Y Red-Orange).
+     */
+    function isExactRatioMatch(playerCounts, targetRecipe) {
+      const total = playerCounts.r + playerCounts.y + playerCounts.b;
+      if (total === 0) return false;
+      const p = reduceRatio(playerCounts);
+      const t = reduceRatio(targetRecipe);
+      return p.r === t.r && p.y === t.y && p.b === t.b;
+    }
+
+    /**
+     * Automatic luminance-based contrast for swatch labels (#222 on light, #fff on dark).
+     */
+    function applyContrastStyle(element, rgb) {
+      const lum = 0.299 * rgb[0] + 0.587 * rgb[1] + 0.114 * rgb[2];
+      if (lum > 160) {
+        element.style.color = "#222222";
+        element.style.textShadow = "none";
+      } else {
+        element.style.color = "#ffffff";
+        element.style.textShadow = "0 1px 3px rgba(0, 0, 0, 0.55)";
+      }
+    }
+
+    /**
+     * Returns available target colors for the active mode.
+     */
+    function getTargetPool() {
+      if (currentMode === "secondary") {
+        return TARGET_COLORS.filter(c => c.category === "Secondary");
+      }
+      if (currentMode === "tertiary") {
+        return TARGET_COLORS.filter(c => c.category === "Tertiary");
+      }
+      return TARGET_COLORS;
+    }
+
+    /**
+     * Fisher-Yates shuffle helper returning a new shuffled array.
+     */
+    function shuffleArray(items) {
+      const arr = [...items];
+      for (let i = arr.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [arr[i], arr[j]] = [arr[j], arr[i]];
+      }
+      return arr;
+    }
+
+    /**
+     * Builds and shuffles a fresh deck for the active mode.
+     * Ensures the very first drawn color is not the same as avoidId (last played color).
+     */
+    function buildShuffledDeck(avoidId = null) {
+      const pool = getTargetPool();
+      const fresh = shuffleArray(pool);
+      if (avoidId && fresh.length > 1 && fresh[fresh.length - 1].id === avoidId) {
+        // Because we pop from the end, swap the last element with a random earlier element
+        const swapIdx = Math.floor(Math.random() * (fresh.length - 1));
+        [fresh[fresh.length - 1], fresh[swapIdx]] = [fresh[swapIdx], fresh[fresh.length - 1]];
+      }
+      deck = fresh;
+      cycleTotal = pool.length;
+      cycleIndex = 0;
+    }
+
+    /**
+     * Formats a human-readable recipe string (e.g., "2 parts Yellow + 1 part Blue").
+     */
+    function formatRecipe(recipe) {
+      const parts = [];
+      if (recipe.r > 0) parts.push(`${recipe.r} part${recipe.r > 1 ? "s" : ""} Red`);
+      if (recipe.y > 0) parts.push(`${recipe.y} part${recipe.y > 1 ? "s" : ""} Yellow`);
+      if (recipe.b > 0) parts.push(`${recipe.b} part${recipe.b > 1 ? "s" : ""} Blue`);
+      return parts.join(" + ");
+    }
+
+    /**
+     * Identifies the name of the player's current RYB mix.
+     */
+    function getMixName(counts) {
+      const total = counts.r + counts.y + counts.b;
+      if (total === 0) return "Empty";
+      const r = reduceRatio(counts);
+      if (r.r === 1 && r.y === 0 && r.b === 0) return "Red";
+      if (r.r === 0 && r.y === 1 && r.b === 0) return "Yellow";
+      if (r.r === 0 && r.y === 0 && r.b === 1) return "Blue";
+      const match = TARGET_COLORS.find(
+        c => c.recipe.r === r.r && c.recipe.y === r.y && c.recipe.b === r.b
+      );
+      if (match) return match.name;
+      if (r.r > 0 && r.y > 0 && r.b > 0) return "Muddy Brown Mix";
+      return "Custom Mix";
+    }
+
+    /**
+     * Updates the status feedback banner with styled themes.
+     */
+    function setStatus(message, type = "neutral") {
+      statusEl.textContent = message;
+      statusEl.className = "mt-4 min-h-[2.75rem] flex items-center justify-center text-center text-sm font-semibold rounded-xl px-3 py-2 transition-colors ";
+      if (type === "success") {
+        statusEl.className += "bg-emerald-50 text-emerald-800 border border-emerald-200";
+      } else if (type === "warn") {
+        statusEl.className += "bg-amber-50 text-amber-800 border border-amber-200";
+      } else if (type === "info") {
+        statusEl.className += "bg-indigo-50 text-indigo-800 border border-indigo-200";
+      } else {
+        statusEl.className += "bg-slate-50 text-slate-600 border border-slate-200/80";
+      }
+    }
+
+    /**
+     * Updates the Hint panel content for the current target color.
+     */
+    function updateHintPanel() {
+      if (!currentTarget) return;
+      hintCategoryEl.textContent = `${currentTarget.category} Hint`;
+      hintNameEl.textContent = currentTarget.name;
+      hintTextEl.textContent = `Try mixing ${formatRecipe(currentTarget.recipe)}.`;
+    }
+
+    /**
+     * Enables or disables all interactive controls during round transitions.
+     */
+    function setControlsDisabled(disabled) {
+      checkBtn.disabled = disabled;
+      undoBtn.disabled = disabled || bowl.length === 0;
+      clearBtn.disabled = disabled || bowl.length === 0;
+      hintBtn.disabled = disabled;
+      skipBtn.disabled = disabled;
+      paletteEl.querySelectorAll("button").forEach(btn => {
+        btn.disabled = disabled || bowl.length >= MAX_DROPS;
+      });
+    }
+
+    /**
+     * Highlights the active mode selector tab.
+     */
+    function renderModeTabs() {
+      modeTabs.forEach(tab => {
+        const isActive = tab.dataset.mode === currentMode;
+        if (isActive) {
+          tab.className = "mode-tab py-2 px-2 rounded-xl text-xs sm:text-sm font-semibold transition bg-white text-slate-900 shadow-sm border border-slate-200/80";
+        } else {
+          tab.className = "mode-tab py-2 px-2 rounded-xl text-xs sm:text-sm font-semibold transition text-slate-500 hover:text-slate-800";
+        }
+      });
+    }
+
+    /**
+     * Renders the 3 primary paint buttons (Red, Yellow, Blue).
+     */
+    function renderPalette() {
+      paletteEl.innerHTML = "";
+      PRIMARIES.forEach(p => {
+        const wrapper = document.createElement("div");
+        wrapper.className = "flex flex-col items-center gap-1.5";
+
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "paint-btn w-16 h-16 sm:w-20 sm:h-20 rounded-full border-4 border-white shadow-lg ring-1 ring-slate-900/15 cursor-pointer";
+        btn.style.backgroundColor = `rgb(${p.rgb.join(",")})`;
+        btn.setAttribute("aria-label", `Add 1 drop of ${p.name}`);
+        btn.addEventListener("click", () => {
+          if (isTransitioning || bowl.length >= MAX_DROPS) return;
+          bowl.push(p.id);
+          render();
+        });
+
+        const label = document.createElement("span");
+        label.className = "text-xs font-bold text-slate-700";
+        label.textContent = p.name;
+
+        wrapper.appendChild(btn);
+        wrapper.appendChild(label);
+        paletteEl.appendChild(wrapper);
+      });
+    }
+
+    /**
+     * Starts a fresh round by drawing the next unplayed target from the shuffle bag.
+     * Automatically reshuffles when the set is complete without repeating the last color.
+     */
+    function newRound() {
+      if (transitionTimer) {
+        clearTimeout(transitionTimer);
+        transitionTimer = null;
+      }
+      isTransitioning = false;
+      bowl = [];
+      hintVisible = false;
+      hintPanelEl.classList.add("hidden");
+      hintBtn.textContent = "Show Hint";
+
+      let reshuffled = false;
+      if (deck.length === 0) {
+        reshuffled = cycleTotal > 0;
+        buildShuffledDeck(lastTargetId);
+      }
+
+      currentTarget = deck.pop();
+      cycleIndex += 1;
+      lastTargetId = currentTarget.id;
+
+      targetRgb = rybCountsToRgb(currentTarget.recipe);
+      targetEl.style.backgroundColor = `rgb(${targetRgb.join(",")})`;
+      applyContrastStyle(targetEl, targetRgb);
+
+      targetBadgeEl.textContent = `Target · ${currentTarget.category}`;
+      targetLabelEl.textContent = "???";
+
+      targetEl.classList.remove("win-pulse");
+      mixEl.classList.remove("win-pulse");
+
+      updateHintPanel();
+      if (reshuffled) {
+        setStatus(`Set complete! Reshuffling colors... Now mix this ${currentTarget.category} color.`, "info");
+      } else {
+        setStatus(`Mix Primary drops to create this ${currentTarget.category} color.`, "neutral");
+      }
+      render();
+    }
+
+    /**
+     * Shows the celebratory Tier Complete modal with confetti and tier summary.
+     */
+    function showTierCompleteModal() {
+      const modeNames = {
+        secondary: "Secondary Tier",
+        tertiary: "Tertiary Tier",
+        both: "Secondary & Tertiary Tier"
+      };
+      const nextModes = {
+        secondary: { id: "tertiary", label: "Try Tertiary Tier" },
+        tertiary: { id: "both", label: "Try Both Tiers" },
+        both: { id: "secondary", label: "Back to Secondary" }
+      };
+
+      winModalSubtitleEl.textContent = `You matched all ${cycleTotal} colors in the ${modeNames[currentMode]}!`;
+      winModalScoreEl.textContent = score;
+      winModalStreakEl.textContent = streak;
+
+      const nextInfo = nextModes[currentMode] || nextModes.both;
+      nextTierBtn.textContent = nextInfo.label;
+      nextTierBtn.dataset.nextMode = nextInfo.id;
+
+      // Spawn celebratory confetti pieces
+      confettiContainerEl.innerHTML = "";
+      const colors = ["#e63946", "#ffd166", "#1d70b8", "#f77f1e", "#2aa86a", "#8441a4"];
+      for (let i = 0; i < 28; i++) {
+        const piece = document.createElement("span");
+        piece.className = "confetti-piece";
+        piece.style.left = `${Math.random() * 100}%`;
+        piece.style.backgroundColor = colors[i % colors.length];
+        piece.style.animationDelay = `${Math.random() * 0.6}s`;
+        confettiContainerEl.appendChild(piece);
+      }
+
+      winModalEl.classList.remove("hidden");
+    }
+
+    /**
+     * Hides the Tier Complete modal.
+     */
+    function hideTierCompleteModal() {
+      winModalEl.classList.add("hidden");
+      confettiContainerEl.innerHTML = "";
+    }
+
+    /**
+     * Renders swatches, stats, bowl dots, and control states.
+     */
+    function render() {
+      const counts = getBowlCounts();
+      const mixRgb = rybCountsToRgb(counts);
+
+      mixEl.style.backgroundColor = `rgb(${mixRgb.join(",")})`;
+      applyContrastStyle(mixEl, mixRgb);
+      mixLabelEl.textContent = getMixName(counts);
+
+      // Reveal target name if Hint is open or round just won
+      if (currentTarget && (hintVisible || isTransitioning)) {
+        targetLabelEl.textContent = currentTarget.name;
+      } else {
+        targetLabelEl.textContent = "???";
+      }
+
+      levelEl.textContent = level;
+      scoreEl.textContent = score;
+      streakEl.textContent = streak;
+      dropsEl.textContent = `${bowl.length}/${MAX_DROPS}`;
+      bowlRatioEl.textContent = `R${counts.r} · Y${counts.y} · B${counts.b}`;
+
+      const modeLabels = {
+        secondary: "Secondary Set",
+        tertiary: "Tertiary Set",
+        both: "Secondary & Tertiary Set"
+      };
+      cycleModeLabelEl.textContent = modeLabels[currentMode] || "Target Set";
+      cycleProgressEl.textContent = `Color ${cycleIndex} of ${cycleTotal}`;
+
+      // Render colored dots inside bowl
+      bowlDotsEl.innerHTML = "";
+      if (bowl.length === 0) {
+        const placeholder = document.createElement("span");
+        placeholder.className = "text-xs text-slate-400 italic";
+        placeholder.textContent = "Empty — add a primary drop";
+        bowlDotsEl.appendChild(placeholder);
+      } else {
+        bowl.forEach(id => {
+          const p = PRIMARIES.find(item => item.id === id);
+          const dot = document.createElement("span");
+          dot.className = "drop-dot w-5 h-5 rounded-full border border-slate-900/20 shadow-sm inline-block";
+          dot.style.backgroundColor = `rgb(${p.rgb.join(",")})`;
+          dot.title = p.name;
+          bowlDotsEl.appendChild(dot);
+        });
+      }
+
+      setControlsDisabled(isTransitioning);
+    }
+
+    // Mode tab listeners
+    modeTabs.forEach(tab => {
+      tab.addEventListener("click", () => {
+        if (isTransitioning || tab.dataset.mode === currentMode) return;
+        currentMode = tab.dataset.mode;
+        buildShuffledDeck(lastTargetId);
+        renderModeTabs();
+        newRound();
+      });
+    });
+
+    // Check Match button
+    checkBtn.addEventListener("click", () => {
+      if (isTransitioning) return;
+      if (bowl.length === 0) {
+        setStatus("Add at least one primary drop first!", "warn");
+        return;
+      }
+
+      const counts = getBowlCounts();
+      if (isExactRatioMatch(counts, currentTarget.recipe)) {
+        isTransitioning = true;
+        streak += 1;
+        const points = currentTarget.category === "Tertiary" ? 150 : 100;
+        const hintPenalty = hintVisible ? 25 : 0;
+        const earned = Math.max(50, points - hintPenalty);
+        score += earned;
+        level += 1;
+
+        targetLabelEl.textContent = currentTarget.name;
+        targetEl.classList.add("win-pulse");
+        mixEl.classList.add("win-pulse");
+        setControlsDisabled(true);
+
+        if (deck.length === 0) {
+          setStatus(`Tier complete! You matched ${currentTarget.name} (+${earned} pts).`, "success");
+          transitionTimer = setTimeout(showTierCompleteModal, 850);
+        } else {
+          setStatus(`Exact match! ${currentTarget.name} (+${earned} pts). Next round...`, "success");
+          transitionTimer = setTimeout(newRound, 1200);
+        }
+      } else {
+        streak = 0;
+        const ratio = reduceRatio(counts);
+        setStatus(
+          `Not quite — your ratio is R${ratio.r}:Y${ratio.y}:B${ratio.b}. Adjust your mix or use a Hint.`,
+          "warn"
+        );
+        render();
+      }
+    });
+
+    // Undo Drop button
+    undoBtn.addEventListener("click", () => {
+      if (isTransitioning || bowl.length === 0) return;
+      bowl.pop();
+      setStatus("Removed the last drop.", "neutral");
+      render();
+    });
+
+    // Clear Bowl button
+    clearBtn.addEventListener("click", () => {
+      if (isTransitioning) return;
+      bowl = [];
+      setStatus("Bowl cleared. Try a fresh mix!", "neutral");
+      render();
+    });
+
+    // Hint button
+    hintBtn.addEventListener("click", () => {
+      if (isTransitioning) return;
+      hintVisible = !hintVisible;
+      hintPanelEl.classList.toggle("hidden", !hintVisible);
+      hintBtn.textContent = hintVisible ? "Hide Hint" : "Show Hint";
+      render();
+    });
+
+    // New Target button
+    skipBtn.addEventListener("click", () => {
+      if (isTransitioning) return;
+      streak = 0;
+      newRound();
+    });
+
+    // Tier Complete Modal actions
+    playAgainBtn.addEventListener("click", () => {
+      hideTierCompleteModal();
+      buildShuffledDeck(lastTargetId);
+      newRound();
+    });
+
+    nextTierBtn.addEventListener("click", () => {
+      hideTierCompleteModal();
+      currentMode = nextTierBtn.dataset.nextMode || "both";
+      buildShuffledDeck(lastTargetId);
+      renderModeTabs();
+      newRound();
+    });
+
+    // Initialize game
+    renderModeTabs();
+    renderPalette();
+    buildShuffledDeck();
+    newRound();
+  </script>
+</body>
+</html>
